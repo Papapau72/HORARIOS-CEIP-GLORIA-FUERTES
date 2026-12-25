@@ -9,8 +9,9 @@
 // responde con un error controlado y la web sigue funcionando solo con la copia
 // local de cada navegador (como hasta ahora), sin romperse.
 
-const AUTH_HASH = '569d5dd567625677de70d2209ae6566c0a665b209e59554b9b07ff76eb59d4f6'; // mismo hash que la contraseña de acceso a la web
-const KV_KEY = 'estado_horario_v1';
+// El acceso (contraseña y sesión) se comprueba antes, en functions/_middleware.js.
+const KV_KEY = 'estado_horario_v2';
+const KV_ANTERIOR = 'estado_horario_v1';
 
 function json(data, status) {
   return new Response(JSON.stringify(data), {
@@ -22,7 +23,7 @@ function json(data, status) {
 export async function onRequestGet({ env }) {
   if (!env.HORARIO_KV) return json({ error: 'KV no configurado' }, 500);
   try {
-    const raw = await env.HORARIO_KV.get(KV_KEY);
+    const raw = (await env.HORARIO_KV.get(KV_KEY)) || (await env.HORARIO_KV.get(KV_ANTERIOR));
     if (!raw) return json(null);
     return new Response(raw, { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   } catch (e) {
@@ -35,7 +36,6 @@ export async function onRequestPost({ request, env }) {
   let body;
   try { body = await request.json(); } catch (e) { return json({ error: 'JSON inválido' }, 400); }
 
-  if (body.auth !== AUTH_HASH) return json({ error: 'No autorizado' }, 401);
   if (!Array.isArray(body.profesores)) return json({ error: 'Falta "profesores"' }, 400);
 
   const payload = JSON.stringify({
